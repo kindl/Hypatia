@@ -1,0 +1,10 @@
+- arguments:
+  - -XOverloadedRecordDot
+
+- ignore: {name: Avoid lambda using `infix`}
+- ignore: {name: Eta reduce}
+- ignore: {name: Use <$>}
+- ignore: {name: Use infix}
+- ignore: {name: Use record patterns}
+- ignore: {name: Use section}
+- ignore: {name: Use tuple-section}

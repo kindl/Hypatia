@@ -2,7 +2,7 @@ module Compiler where
 
 import Syntax
 import Sorting
-import Data.Data(Data, Typeable)
+import Data.Data(Data)
 import Data.Foldable(foldMap')
 import Data.Generics.Uniplate.Data(transformBi)
 import Data.List(transpose)
@@ -17,7 +17,7 @@ import Prettyprinter(vcat, indent, (<+>),
 type Import = Name
 
 data Mod = Mod Name [Import] [Statement]
-    deriving (Show, Typeable, Data)
+    deriving (Show, Data)
 
 type IsRec = Bool
 
@@ -25,7 +25,7 @@ data Statement =
     Ret Expr
     | Assign IsRec Binding Expr
     | If Expr [Statement] [Statement]
-        deriving (Show, Typeable, Data)
+        deriving (Show, Data)
 
 data Op =
     And
@@ -43,7 +43,7 @@ data Op =
     | Modulo
     | Power
     | Concat
-    deriving (Show, Typeable, Data)
+    deriving (Show, Data)
 
 data Expr =
     Var Name
@@ -59,12 +59,12 @@ data Expr =
     | RecordLiteral [(Id, Expr)]
     | Op Op Expr Expr
     | Negate Expr
-        deriving (Show, Typeable, Data)
+        deriving (Show, Data)
 
 -- `renameKeywords` will rename fields as well, but this could be changed to use strings instead.
 -- For example, a field access `x.and` is represented as `x.and__`, but could also be `x["and"]`
 data AccessBy = ByIndex Int | ByName Id
-    deriving (Show, Typeable, Data)
+    deriving (Show, Data)
 
 -- Render simplified language as Lua
 renderLua m = render (renderLuaMod m)

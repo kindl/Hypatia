@@ -3,7 +3,7 @@ module Syntax where
 import Prelude hiding (lookup)
 import Data.List(unsnoc)
 import Data.Maybe(fromJust)
-import Data.Data(Data, Typeable)
+import Data.Data(Data)
 import Data.Text(Text)
 import Data.Text qualified as Text
 import Data.Char(isUpper, isSymbol, isPrint)
@@ -22,7 +22,7 @@ type Column = Int
 data Position = Position {
     line :: Line,
     column :: Column
-} deriving (Show, Eq, Ord, Data, Typeable)
+} deriving (Show, Eq, Ord, Data)
 
 type StartPosition = Position
 type EndPosition = Position
@@ -30,12 +30,12 @@ data Location = Location {
     startPosition :: StartPosition,
     endPosition :: EndPosition,
     filePath :: FilePath
-} deriving (Show, Data, Typeable)
+} deriving (Show, Data)
 
 data Id = Id {
     text :: Text,
     location :: Location
-} deriving (Show, Data, Typeable)
+} deriving (Show, Data)
 
 instance Eq Id where
     Id t1 _ == Id t2 _ = t1 == t2
@@ -46,13 +46,13 @@ instance Ord Id where
 data Name = Name {
     qualifiers :: [Text],
     id :: Id
-} deriving (Show, Data, Typeable, Eq, Ord)
+} deriving (Show, Data, Eq, Ord)
 
 data ModuleDeclaration = ModuleDeclaration {
     name :: Name,
     imports :: [ImportDeclaration],
     decls :: [Declaration]
-} deriving (Show, Data, Typeable)
+} deriving (Show, Data)
 
 {-
 Uses a set so that the name of a module appears only once in cases as for example:
@@ -68,11 +68,11 @@ importedModules modDecl =
 data Literal
     = Number Double
     | Text Text
-        deriving (Show, Data, Typeable)
+        deriving (Show, Data)
 
 
 data Associativity = None | LeftAssociative | RightAssociative
-    deriving (Show, Data, Typeable)
+    deriving (Show, Data)
 
 type Precedence = Double
 
@@ -88,7 +88,7 @@ type RecordConstructor = Name
 type Spec = Maybe [Id]
 
 data ImportDeclaration = ImportDeclaration Name Spec (Maybe Name)
-    deriving (Show, Data, Typeable)
+    deriving (Show, Data)
 
 data Declaration
     = TypeDeclaration Binding [Id] [(Binding, [Type])]
@@ -99,7 +99,7 @@ data Declaration
     | ExpressionDeclaration Pattern Expression
     -- simplified to an expression declaration
     | FunctionDeclaration Binding [([Pattern], Expression)]
-        deriving (Show, Data, Typeable)
+        deriving (Show, Data)
 
 data Type
     = TypeArrow Type Type
@@ -110,13 +110,13 @@ data Type
     | ForAll [Id] Type
     | TypeVariable Id
     | SkolemConstant Id
-        deriving (Show, Data, Typeable)
+        deriving (Show, Data)
 
 data TagInfo =
     TaggedRepresentation
     | ArrayRepresentation
     | RecordRepresentation [Id]
-        deriving (Show, Data, Typeable)
+        deriving (Show, Data)
 
 data Pattern
     = VariablePattern Binding
@@ -127,7 +127,7 @@ data Pattern
     | ArrayPattern [Pattern]
     | OperatorPattern Pattern Name Pattern
     | AliasPattern Binding Pattern
-        deriving (Show, Data, Typeable)
+        deriving (Show, Data)
 
 -- TODO think about how types could be added to expressions
 -- We could define type annotation as a function with type application
@@ -153,7 +153,7 @@ data Expression
     | CaseExpression Expression [(Pattern, Expression)]
     | LambdaExpression [Pattern] Expression
     | DotExpression Expression Accessor
-        deriving (Show, Data, Typeable)
+        deriving (Show, Data)
 
 commas = mintercalate (text ", ")
 

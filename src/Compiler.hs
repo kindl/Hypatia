@@ -85,7 +85,8 @@ exports x = pretty x <+> text "=" <+> pretty x
 getIdentifiers statements =
     [name.id.text | Assign _ name _ <- statements, not (isWildcard name.id.text)]
 
-isWildcard = firstIs (== '_')
+isWildcard x =
+    x == "_" || Text.isPrefixOf "_v" x
 
 toLuaI modName =
     text "local" <+> flatModName modName <+> equals

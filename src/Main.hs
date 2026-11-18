@@ -6,6 +6,7 @@ import Syntax
 import Compiler
 import Transformations
 import Parser(parseFile)
+import Data.Text(Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
 import Data.Set qualified as Set
@@ -16,7 +17,7 @@ import Options.Applicative
 
 
 data Options = Options {
-    abbreviation :: String,
+    abbreviation :: Text,
     libraryDirectories :: [FilePath],
     filePath :: FilePath
 }
@@ -50,14 +51,14 @@ compileProgram options =
         filePath = options.filePath
         normalizedPath = normalizePath filePath
         baseDir = takeDirectory normalizedPath
-        buildDir = "build/" ++ abbreviation
+        buildDir = "build/" <> (Text.unpack abbreviation)
     in do
         program <- loadProgram libraryDirectories baseDir normalizedPath
         traverse_ (copyAssetDirectory abbreviation buildDir) (baseDir:libraryDirectories)
         writeProgram buildDir abbreviation program
 
 copyAssetDirectory abbreviation buildDir folder =
-    let assetDir = folder ++ "/" ++ abbreviation
+    let assetDir = folder <> "/" <> (Text.unpack abbreviation)
     in copyDirectoryIfExists assetDir buildDir
 
 copyDirectory srcDir dstDir = do
@@ -73,8 +74,8 @@ copyDirectoryIfExists srcDir dstDir = do
 
 copyEntry srcDir dstDir name =
     let
-        srcPath = srcDir ++ "/" ++ name
-        dstPath = dstDir ++ "/" ++ name
+        srcPath = srcDir <> "/" <> name
+        dstPath = dstDir <> "/" <> name
     in do
         isDirectory <- doesDirectoryExist srcPath
         if isDirectory
@@ -82,7 +83,7 @@ copyEntry srcDir dstDir name =
             else copyFile srcPath dstPath
 
 loadProgram libraryDirectories baseDir path = do
-    putStrLn ("Compiling module from \"" ++ path ++ "\" using libraries " ++ show libraryDirectories)
+    putStrLn ("Compiling module from \"" <> path <> "\" using libraries " <> show libraryDirectories)
     loadedModule <- parseFile path
     mods <- growModuleEnv libraryDirectories baseDir [loadedModule]
     program <- transformProgram mods
@@ -105,14 +106,14 @@ dropPrefix prefix t =
 parseFromName libraryDirectories baseDir modName =
     let
         modPath = toPath modName
-        pathOptions = fmap (\dir -> dir ++ "/" ++ modPath) (baseDir:libraryDirectories)
+        pathOptions = fmap (\dir -> dir <> "/" <> modPath) (baseDir:libraryDirectories)
     in do
         existing <- traverse maybeExists pathOptions
         case catMaybes existing of
-            [] -> fail ("Error: Module " <> renderName modName <> " not found")
+            [] -> fail ("Error: Module " <> showName modName <> " not found")
             [path] -> parseFileWithInfo modName path
             paths@(path:_) -> do
-                putStrLn ("Warning: Module " <> renderName modName <> " has several options " <> show paths)
+                putStrLn ("Warning: Module " <> showName modName <> " has several options " <> show paths)
                 parseFileWithInfo modName path
 
 maybeExists path = do
@@ -122,12 +123,12 @@ maybeExists path = do
         else Nothing)
 
 parseFileWithInfo modName path = do
-    putStrLn ("Parsing module " ++ renderName modName ++ " from " ++ path)
+    putStrLn ("Parsing module " <> showName modName <> " from " <> path)
     modDecl <- parseFile path
     if modDecl.name == modName
         then return modDecl
-        else fail ("The parsed module name " <> renderError modDecl.name
-            <> " did not match the expected module name " <> renderName modName
+        else fail ("The parsed module name " <> showWithLocation modDecl.name
+            <> " did not match the expected module name " <> showName modName
             <> " from path " <> show path)
 
 -- Load all imported modules step-by-step
@@ -148,12 +149,12 @@ writeProgram buildDir abbreviation =
 getRender "lua" = renderLua
 getRender "js" = renderJs
 getRender other =
-    error ("No rendering function for" ++ show other)
+    error ("No rendering function for" <> Text.unpack other)
 
 getKeywordSet "lua" = luaKeywords
 getKeywordSet "js" = jsKeywords
 getKeywordSet other =
-    error ("No keyword set for " ++ show other)
+    error ("No keyword set for " <> Text.unpack other)
 
 -- A module which name starts with `Native` is a native module by convention
 -- meaning it is a module where the corresponding lua file is created by hand.
@@ -171,8 +172,8 @@ writeResult buildDir abbreviation arityMap modDecl =
     let
         name = render (flatModName modDecl.name)
         compiled = compile modDecl
-        fileName = Text.unpack name ++ "." ++ abbreviation
-        filePath = buildDir ++ "/" ++ fileName
+        fileName = Text.unpack (name <> "." <> abbreviation)
+        filePath = buildDir <> "/" <> fileName
         keywords = getKeywordSet abbreviation
         renderFun = getRender abbreviation
         optimized = optimize arityMap keywords compiled
@@ -180,6 +181,6 @@ writeResult buildDir abbreviation arityMap modDecl =
         then do
             doesExist <- doesFileExist filePath
             let message = if doesExist then " exists at " else " does NOT exist at "
-            putStrLn ("Native module " ++ fileName ++ message ++ filePath)
+            putStrLn ("Native module " <> fileName <> message <> filePath)
         else
             Text.writeFile filePath (renderFun optimized)

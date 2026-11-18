@@ -78,9 +78,9 @@ findConstructorOp aliases op | isOperator op = do
     alias <- findAlias op aliases
     if isConstructor alias
         then Right alias
-        else Left (renderError op
-            ++ " with alias " ++ renderError alias
-            ++  " is not a constructor")
+        else Left (renderWithLocation op
+            <> " with alias " <> renderWithLocation alias
+            <> " is not a constructor")
 findConstructorOp _ op = Right op
 
 captureAliases modDecl =
@@ -95,19 +95,19 @@ aliasToType original (TypeApplication t1 t2) =
     liftA2 TypeApplication (aliasToType original t1) (aliasToType original t2)
 aliasToType original (TypeConstructor c) =
     Right (TypeConstructor (switchLocation original c))
-aliasToType _ other = Left ("Cannot convert " ++ renderError other ++ " to a type")
+aliasToType _ other = Left ("Cannot convert " <> renderWithLocation other <> " to a type")
 
 aliasToExpression original (TypeApplication t1 t2) =
     liftA2 FunctionApplication (aliasToExpression original t1) (aliasToExpression original t2)
 aliasToExpression original (TypeConstructor c) =
     Right (ConstructorExpression (switchLocation original c))
-aliasToExpression _ other = Left ("Cannot convert " ++ renderError other ++ " to an expression")
+aliasToExpression _ other = Left ("Cannot convert " <> renderWithLocation other <> " to an expression")
 
 aliasToPattern original ps t = case typeApplicationToList t of
     (TypeConstructor c:ts) -> do
         patterns <- traverse (aliasToPattern original []) ts
-        return (ConstructorPattern TaggedRepresentation (switchLocation original c) (patterns ++ ps))
-    other -> Left ("Cannot convert " ++ renderError other ++ " to a pattern")
+        return (ConstructorPattern TaggedRepresentation (switchLocation original c) (patterns <> ps))
+    other -> Left ("Cannot convert " <> renderWithLocation other <> " to a pattern")
 
 -- finds alias e.g. eq for == but preserves location info
 findAlias name m = do

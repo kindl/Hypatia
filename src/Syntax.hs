@@ -227,8 +227,6 @@ instance Pretty Id where
     pretty (Id i _) = text i
 
 {- Rendering Names -}
-renderName modName = show (pretty modName)
-
 toPath name =
     show (intercalateName (text "/") (text "/") name <> text ".hyp")
 
@@ -248,12 +246,15 @@ intercalateName qualSep idSep name =
     mintercalate qualSep (fmap text name.qualifiers) <> idSep <> pretty name.id
 {-# INLINE intercalateName #-}
 
+showSetWithLocation p = show (text "Set.fromList" <+> prettyWithLocation (Set.toList p))
 
-renderError p = show (prettyError p)
+prettyWithLocation p = pretty p <> " at " <> pretty (mergeLocationInfos (locationInfos p))
 
-renderSetToError p = show (text "Set.fromList" <+> prettyError (Set.toList p))
+showName n = show (pretty n)
 
-prettyError p = pretty p <> " at " <> pretty (mergeLocationInfos (locationInfos p))
+showWithLocation p = show (prettyWithLocation p)
+
+renderWithLocation p = render (prettyWithLocation p)
 
 mergeLocationInfos locations@(location:_) =
     let positions = foldMap' (\l -> [l.startPosition, l.endPosition]) locations
@@ -306,7 +307,7 @@ fromText t =
 fromId = Name []
 
 toId (Name [] identifier) = identifier
-toId name = error ("Tried to turn name " <> renderError name
+toId name = error ("Tried to turn name " <> showWithLocation name
     <> " into an identifier but it had qualifiers")
 
 -- The identifier in field names is prefixed with a dot
@@ -392,13 +393,13 @@ typeApplicationToList t = [t]
 
 findEither o m = maybe (Left (notFoundMessage o m)) Right (lookup o m)
 
-mfind o m = maybe (fail (notFoundMessage o m)) return (lookup o m)
+mfind o m = eitherToFail (findEither o m)
 {-# INLINE mfind #-}
 
 firstA f (a, b) = fmap (\a' -> (a', b)) (f a)
 
 notFoundMessage o m =
-    "Unknown " <> renderError o <> " in " <> show (pretty (keys m))
+    "Unknown " <> renderWithLocation o <> " in " <> render (pretty (keys m))
 {-# INLINE notFoundMessage #-}
 
 locationInfos other =
@@ -420,9 +421,9 @@ bind2 f a b = do
     f a' b'
 
 shadowingError v1 v2 =
-    Left (renderError v1 <> " shadows " <> renderError v2)
+    Left (renderWithLocation v1 <> " shadows " <> renderWithLocation v2)
 
-eitherToFail e = either fail return e
+eitherToFail e = either (fail . Text.unpack) return e
 
 curryLambda ps e =
     foldr (\p -> LambdaExpression [p]) e ps
@@ -431,7 +432,7 @@ identical (x:xs) =
     if all (== x) xs
         then x
         else error ("Not all elements are equivalent to "
-            ++ show x ++ " in " ++ show xs)
+            <> show x <> " in " <> show xs)
 identical [] = error "Called `identical` with empty list"
 
 intToDouble :: Int -> Double

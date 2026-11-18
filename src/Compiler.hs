@@ -109,7 +109,7 @@ toLuaS (Assign isRec (Name [] x) e) =
         then vcat [text "local" <+> pretty x, pretty x <+> equals <+> toLuaE e]
         else text "local" <+> pretty x <+> equals <+> toLuaE e
 toLuaS (Assign _ x _) =
-    error ("Unexpected qualified name " <> renderError x)
+    error ("Unexpected qualified name " <> showWithLocation x)
 toLuaS (Ret e) =
     text "return" <+> toLuaE e
 toLuaS (If e th []) = vcat [
@@ -215,7 +215,7 @@ toJsS (Assign _ (Name [] (Id "_" _)) e) =
 toJsS (Assign _ (Name [] x) e) =
     text "const" <+> pretty x <+> equals <+> toJsE e <> semi
 toJsS (Assign _ x _) =
-    error ("Unexpected qualified name " <> renderError x)
+    error ("Unexpected qualified name " <> showWithLocation x)
 toJsS (Ret e) =
     text "return" <+> toJsE e <> semi
 toJsS (If e th []) = vcat [
@@ -433,33 +433,33 @@ compileE e@(LetExpression _ _) =
     immediate (compileEtoS e)
 compileE e@(IfExpression _ _ _) =
     immediate (compileEtoS e)
-compileE e = error ("compileE does not work on " ++ show e)
+compileE e = error ("compileE does not work on " <> show e)
 
 compileMultiLambda f alts =
     let
         ps = fmap fst alts
         vs = getOrMakeIds (transpose ps)
-        err = Ret (makeError ("No pattern match in function for " <> prettyError ps))
+        err = Ret (makeError ("No pattern match in function for " <> prettyWithLocation ps))
         sts = compileMultiAlts vs [err] alts
     in f vs sts
 
 compileLambda f ps e =
     let
         vs = getOrMakeIds (fmap return ps)
-        err = Ret (makeError ("No pattern match in lambda for " <> prettyError ps))
+        err = Ret (makeError ("No pattern match in lambda for " <> prettyWithLocation ps))
         sts = compileMultiAlts vs [err] [(ps, e)]
     in f vs sts
 
 -- Compiles an expression in a statement context
 compileEtoS (CaseExpression (Variable (Name [] v)) alts) =
     let
-        err = Ret (makeError ("No pattern match for " <> prettyError (fmap fst alts)))
+        err = Ret (makeError ("No pattern match for " <> prettyWithLocation (fmap fst alts)))
     in compileAlts v [err] alts
 compileEtoS (CaseExpression e alts) =
     let
         location = firstLocationInfo e
         v = locatedId location "c"
-        err = Ret (makeError ("No pattern match for " <> prettyError (fmap fst alts)))
+        err = Ret (makeError ("No pattern match for " <> prettyWithLocation (fmap fst alts)))
     in Assign False (fromId v) (compileE e) : compileAlts v [err] alts
 compileEtoS (LetExpression decls e) =
     foldMap' compileD decls ++ compileEtoS e
@@ -505,13 +505,13 @@ compileD (ExpressionDeclaration p e) =
     let
         location = firstLocationInfo p
         v = locatedId location "d"
-        err = Ret (makeError ("No pattern match in declaration for " <> prettyError p))
+        err = Ret (makeError ("No pattern match in declaration for " <> prettyWithLocation p))
         assignments = getAssignments v [] p
         withEarlyOut = makeIf (getConditions v [] p) [] [err] <> assignments
     in Assign False (fromId v) (compileE e) : withEarlyOut
 compileD (TypeSignature _ _) = []
 compileD (AliasDeclaration _ _) = []
-compileD other = error ("compileD does not work on " ++ show other)
+compileD other = error ("compileD does not work on " <> show other)
 
 compileConstructor _ (c, []) =
     Assign True c (Func [] [Ret (Tag c)])
@@ -521,7 +521,9 @@ compileConstructor info (c, variables) =
     let
         getTag ArrayRepresentation = []
         getTag TaggedRepresentation = [Tag c]
-        getTag rep = error ("Received representation: " <> show rep <> " for a non-record constructor: " <> show c)
+        getTag rep = error ("Received representation: "
+                <> show rep <> " for a non-record constructor: "
+                <> showWithLocation c)
 
         parameters = nNewVars (length variables)
         body = [Ret (ArrayLiteral (getTag info ++ fmap (Var . fromId) parameters))]
@@ -650,7 +652,7 @@ getConditions v indices (LiteralPattern l) =
     [Op Eq (Access (Var (fromId v)) indices) (compileL l)]
 getConditions _ _ (Wildcard _) = []
 getConditions _ _ (VariablePattern _) = []
-getConditions _ _ p = error ("getConditions on " ++ renderError p)
+getConditions _ _ p = error ("getConditions on " <> showWithLocation p)
 
 getConditionsArray v indices ps =
     [makeIsArray (Access (Var (fromId v)) indices),
@@ -681,7 +683,7 @@ getAssignments v indices (ArrayPattern ps) =
     descendAccess (getAssignments v) indices 0 ps
 getAssignments _ _ (LiteralPattern _) = []
 getAssignments _ _ (Wildcard _) = []
-getAssignments _ _ p = error ("getAssignments on " ++ renderError p)
+getAssignments _ _ p = error ("getAssignments on " <> showWithLocation p)
 
 -- `descendAccess` is used to recurse into the fields of a constructor
 -- or the elements of an array

@@ -4,6 +4,7 @@ import Prelude hiding (lookup)
 import Syntax
 import Data.Word(Word64)
 import Data.Text qualified as Text
+import Data.Text.IO qualified as Text
 import Data.List(unsnoc)
 import Data.Maybe(fromJust)
 import Data.Map.Strict(Map, fromList, insert, foldrWithKey, lookup, singleton)
@@ -17,6 +18,7 @@ import Data.Generics.Uniplate.Data(universe, para, descend, transformM)
 import Data.Foldable(traverse_, foldMap')
 import Control.Exception(onException)
 import Control.Applicative((<|>))
+import Prettyprinter(pretty)
 
 type Environment = Map Name Type
 
@@ -33,7 +35,7 @@ type Typechecker a = ReaderT TypecheckerState IO a
 typecheckModule env modDecl = do
     r <- newIORef 0
     s <- newIORef mempty
-    putStrLn ("Typechecking Module " ++ renderName modDecl.name)
+    Text.putStrLn ("Typechecking module " <> render (pretty modDecl.name))
     runReaderT (inferModule modDecl) (TypecheckerState env r s)
 
 inferModule (ModuleDeclaration _ _ decls) = do
@@ -54,12 +56,12 @@ inferModule (ModuleDeclaration _ _ decls) = do
 sanitySkolemCheck = traverseWithKey_ (\k v ->
     let s = skolems v
     in unless (null s)
-        (fail ("Bug: " ++ renderError k ++ " leaked skolems " ++ renderSetToError s)))
+        (fail ("Bug: " <> showWithLocation k <> " leaked skolems " <> showSetWithLocation s)))
 
 sanityFreeVariableCheck = traverseWithKey_ (\k v ->
     let vs = freeVars v
     in unless (null vs)
-        (fail ("Bug: " ++ renderError k ++ " leaked free variable " ++ renderSetToError vs)))
+        (fail ("Bug: " <> showWithLocation k <> " leaked free variable " <> showSetWithLocation vs)))
 
 traverseWithKey_ f = foldrWithKey (\k v r -> f k v *> r) (pure ())
 
@@ -99,7 +101,7 @@ typecheck (ArrayExpression es) ty = do
     traverse_ (flip typecheck elementTy) es
     let arrayType = TypeApplication (TypeConstructor (fromText "Native.Array")) elementTy
     unify arrayType ty
-typecheck other _ = fail ("Cannot typecheck expression " ++ show other)
+typecheck other _ = fail ("Cannot typecheck expression " <> show other)
 
 typecheckVar x ty = do
     env <- readEnv
@@ -115,8 +117,8 @@ typecheckLambda ps e s@(ForAll _ _) = do
     let escVars = skolems s <> foldMap' (skolems . apply subst) env
     let escaped = Set.intersection escVars (Set.fromList skolVars)
     unless (null escaped) (fail ("Escape check lambda:\n"
-        ++ renderSetToError escaped ++ "\nescaped when checking function\n"
-        ++ renderError ps ++ " -> ... against\n" ++ renderError s))
+        <> showSetWithLocation escaped <> "\nescaped when checking function\n"
+        <> showWithLocation ps <> " -> ... against\n" <> showWithLocation s))
 -- A shortcut that avoids generating new type variables
 typecheckLambda [p] e (TypeArrow patternTy resultTy) =
     typecheckAlt patternTy resultTy p e
@@ -127,7 +129,7 @@ typecheckLambda [p] e ty = do
     typecheckAlt patternTy resultTy p e
     subsumeWithInfo p (TypeArrow patternTy resultTy) ty
 typecheckLambda ps _ _ =
-    fail ("Lambda with patterns " ++ show ps ++ " was not curried")
+    fail ("Lambda with patterns " <> show ps <> " was not curried")
 
 typecheckFunDecl alts scheme@(ForAll _ _) = do
     (skolVars, ty) <- skolemise scheme
@@ -137,8 +139,8 @@ typecheckFunDecl alts scheme@(ForAll _ _) = do
     let escVars = skolems scheme <> foldMap' (skolems . apply subst) env
     let escaped = Set.intersection escVars (Set.fromList skolVars)
     unless (null escaped) (fail ("Escape check function declaration:\n"
-        ++ renderSetToError escaped ++ "\nescaped when checking function declaration\n"
-        ++ "\nagainst\n" ++ renderError scheme))
+        <> showSetWithLocation escaped <> "\nescaped when checking function declaration\n"
+        <> "\nagainst\n" <> showWithLocation scheme))
 typecheckFunDecl alts ty =
     traverse_ (\(ps, e) -> typecheck (curryLambda ps e) ty) alts
 
@@ -191,7 +193,7 @@ constructorToType tyCon vars tys =
         frees = freeVars constructorTy
     in if null frees
         then pure constructorTy
-        else fail ("Constructor type variables " ++ renderSetToError frees ++ " have no definition")
+        else fail ("Constructor type variables " <> showSetWithLocation frees <> " have no definition")
 
 -- When the signature has an outer forall, then all variables
 -- inside the signature have to be bound.
@@ -202,8 +204,8 @@ gatherTypeSig (TypeSignature name ty@(ForAll _ _)) =
     let frees = freeVars ty
     in if null frees
         then pure (singleton name ty)
-        else fail ("Type signature " ++ renderError name ++
-            " has following variables " ++ renderSetToError frees ++ " without definition")
+        else fail ("Type signature " <> showWithLocation name <>
+            " has following variables " <> showSetWithLocation frees <> " without definition")
 gatherTypeSig (TypeSignature name ty) =
     pure (singleton name (makeForAll (freeVars ty) ty))
 gatherTypeSig _ = pure mempty
@@ -269,8 +271,8 @@ typecheckPattern (ConstructorPattern _ c ps) ty = do
     let (consTys, resultTy) = fromJust (unsnoc (arrowsToList consTy))
 
     when (length ps /= length consTys)
-        (fail ("Constructor " ++ renderError c
-            ++ " was given wrong number of arguments"))
+        (fail ("Constructor " <> showWithLocation c
+            <> " was given wrong number of arguments"))
     binds <- zipWithM typecheckPattern ps consTys
     unifyWithInfo c resultTy ty
     return (mconcat binds)
@@ -282,7 +284,7 @@ typecheckPattern (ArrayPattern ps) ty = do
     unifyWithInfo ps arrayType ty
     return (mconcat binds)
 typecheckPattern other _ =
-    fail ("Cannot typecheck pattern " ++ renderError other)
+    fail ("Cannot typecheck pattern " <> showWithLocation other)
 
 -- Typecheck Literals
 typecheckLiteral (Number _) ty =
@@ -297,7 +299,7 @@ unify x y = do
 
 -- Wrap unification to give more info
 wrapWithInfo errInfo action =
-    onException' action (putStrLn ("When typechecking " ++ renderError errInfo))
+    onException' action (Text.putStrLn ("When typechecking " <> renderWithLocation errInfo))
 
 unifyWithInfo errInfo ty1 ty2 =
     wrapWithInfo errInfo (unify ty1 ty2)
@@ -307,9 +309,9 @@ unify' (TypeVariable x) (TypeVariable y) | x == y = return ()
 unify' (TypeConstructor a) (TypeConstructor b) | a == b = return ()
 -- When unifying, no higher rank type should appear
 unify' s@(ForAll _ _) ty =
-    fail ("Cannot unify scheme:\n" ++ renderError s ++ "\nand\n" ++ renderError ty)
+    fail ("Cannot unify scheme:\n" <> showWithLocation s <> "\nand\n" <> showWithLocation ty)
 unify' ty s@(ForAll _ _) =
-    fail ("Cannot unify:\n" ++ renderError ty ++ "\nand scheme\n" ++ renderError s)
+    fail ("Cannot unify:\n" <> showWithLocation ty <> "\nand scheme\n" <> showWithLocation s)
 unify' (TypeVariable x) ty = unifyVar x ty
 unify' ty (TypeVariable x) = unifyVar x ty
 unify' (TypeApplication f1 e1) (TypeApplication f2 e2) = do
@@ -319,10 +321,10 @@ unify' (TypeApplication f1 e1) (TypeApplication f2 e2) = do
 unify' (TypeArrow a1 b1) (TypeArrow a2 b2) =
     unify' a1 a2 *> unify b1 b2
 unify' a b =
-    fail ("Cannot unify:\n" ++ renderError a ++ "\nand\n" ++ renderError b)
+    fail ("Cannot unify:\n" <> showWithLocation a <> "\nand\n" <> showWithLocation b)
 
 unifyVar x ty = if occurs x ty
-    then fail ("Occurs check: " ++ renderError x ++ " occurs in " ++ renderError ty)
+    then fail ("Occurs check: " <> showWithLocation x <> " occurs in " <> showWithLocation ty)
     else insertSubst x ty
 
 -- Does a type variable occur in a type?
@@ -422,9 +424,9 @@ subsume' scheme1 scheme2@(ForAll _ _) = do
     subst <- readSubst
     let escVars = skolems (apply subst scheme1) <> skolems (apply subst scheme2)
     let escaped = Set.intersection escVars (Set.fromList skolVars)
-    unless (null escaped) (fail ("Escape check: " ++ renderSetToError escaped
-        ++ "\nescaped when subsuming\n" ++ renderError scheme1
-        ++ "\nand\n" ++ renderError scheme2))
+    unless (null escaped) (fail ("Escape check: " <> showSetWithLocation escaped
+        <> "\nescaped when subsuming\n" <> showWithLocation scheme1
+        <> "\nand\n" <> showWithLocation scheme2))
 subsume' scheme@(ForAll _ _) t2 = do
     t1 <- instantiate scheme
     subsume' t1 t2

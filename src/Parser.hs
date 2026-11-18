@@ -21,7 +21,7 @@ parse path s = do
         Just (result, []) -> return result
         Just (_, rest) ->
             Left ("Could not parse until end. Next lexemes are:\n"
-                <> renderError (fmap prettyLocated (take 10 rest)))
+                <> renderWithLocation (fmap prettyLocated (take 10 rest)))
 {-# INLINE parse #-}
 
 parseFile path = do

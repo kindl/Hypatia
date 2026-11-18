@@ -47,7 +47,7 @@ typecheckAction envs modDecl = do
     let filtered = filterNames modDecl.imports envs
     captured <- typecheckModule filtered modDecl
     -- Save the environment for debugging
-    -- let logPath = "logs/" ++ renderName modDecl.name ++ ".log"
+    -- let logPath = "logs/" <> showName modDecl.name <> ".log"
     -- Text.writeFile logPath (renderEnv captured)
     return (captured, ())
 

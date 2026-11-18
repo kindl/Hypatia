@@ -4,6 +4,7 @@ import Syntax
 import Data.Generics.Uniplate.Data(rewriteBiM)
 import Data.Map.Strict(fromList)
 import Control.Monad((>=>))
+import Data.Text qualified as Text
 
 {-
 In the beginning every operator is parsed right associative.
@@ -58,5 +59,5 @@ fixAssocAux operatorTable wasRightAssoc constr e1 child e2 root e3 = do
         (_, _, _, _) -> Right Nothing
 
 fixAssocError root assoc1 child assoc2 =
-    Left ("Cannot mix operator " ++ renderError root ++ " with " ++ show assoc1 ++ " and "
-        ++ renderError child ++ " with " ++ show assoc2)
+    Left ("Cannot mix operator " <> renderWithLocation root <> " with " <> Text.show assoc1 <> " and "
+        <> renderWithLocation child <> " with " <> Text.show assoc2)

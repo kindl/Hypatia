@@ -1,6 +1,7 @@
 module Lexer where
 
 import Prelude hiding (takeWhile)
+import Data.Bifunctor
 import Data.Maybe(listToMaybe)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
@@ -25,7 +26,7 @@ This module converts text to a list of lexemes
 Inspired by the Haskell2010 report
 -}
 lexWithPath path s =
-    fmap withIndentTokens (parseOnly (program path) s)
+    bimap Text.pack withIndentTokens (parseOnly (program path) s)
 {-# INLINE lexWithPath #-}
 
 lexFileWithWhitespaceDebug path =
@@ -54,7 +55,7 @@ layout (LocatedLexeme (Block n) pos:ts) []
 layout (t@(LocatedLexeme (Reserved "}") _):ts) (0:ms) =
     t : layout ts ms
 layout (t@(LocatedLexeme (Reserved "}") _):_) _ =
-    error ("Layout: Explicit " ++ prettyLocated t ++ " without open brace.")
+    error ("Layout: Explicit " <> prettyLocated t <> " without open brace.")
 layout (t@(LocatedLexeme (Reserved "{") _):ts) ms =
     t : layout ts (0:ms)
 -- NOTE Next rule left out, because we cannot check for parse error here
@@ -136,7 +137,7 @@ data LocatedLexeme = LocatedLexeme {
 } deriving (Show)
 
 prettyLocated l =
-    show l.lexeme ++ " " ++ show (pretty l.location)
+    show l.lexeme <> " " <> show (pretty l.location)
 
 data Lexeme
     = Reserved Text

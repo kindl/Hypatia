@@ -358,8 +358,8 @@ readSubst = do
     r <- asks (.substitution)
     lift (readIORef r)
 
-with binds = local (\(TypecheckerState env r s) ->
-    TypecheckerState (binds <> env) r s)
+with binds = local (\state ->
+    TypecheckerState (binds <> state.environment) state.supply state.substitution)
 
 -- Type Variables
 newUnique = do

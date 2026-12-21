@@ -42,6 +42,7 @@ escapeSingle "\n" = "\\n"
 escapeSingle "\t" = "\\t"
 escapeSingle "\r" = "\\r"
 escapeSingle "\\" = "\\\\"
+escapeSingle "\"" = "\\\""
 escapeSingle c = c
 
 array v =

@@ -166,7 +166,7 @@ escapeCharacter = (text "\\\\" *> point "\\")
 
 string =
     text "\""
-    *> map flat (many (escapeCharacter <|> takeWhile1 ((!=) "\"")))
+    *> map flat (many (escapeCharacter <|> takeWhile1 (\x -> x != "\"" && x != "\\")))
     <* text "\""
 
 double = map4 (\x y z u -> toNumber (x ++ y ++ z ++ u))

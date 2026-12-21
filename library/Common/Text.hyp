@@ -1,6 +1,7 @@
 module Common.Text
 
-import Native((+), (||), (-), Text, Number, Bool, True, False,
+import Native((+), (&&), (||), (-),
+    Text, Number, Bool, True, False,
     textLength, slice, unsafeInsert)
 import Common.Base((>=), (>), (==))
 import Common.Option(Option, None, Some)
@@ -21,6 +22,11 @@ startsWith prefix text =
 endsWith : Affix -> Text -> Bool
 endsWith suffix text =
     takeEnd (textLength suffix) text == suffix
+
+contains : Affix -> Text -> Bool
+contains part text =
+    textLength text >= textLength part
+        && (startsWith part text || contains part (drop 1 text))
 
 take i text = slice text 0 i
 

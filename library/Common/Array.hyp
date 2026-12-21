@@ -7,15 +7,14 @@ import Native((++), (+), (-), (*), (&&),
     error)
 import Common.Option(Some, None, unsafeFromOption)
 import Common.Base((==), (!=), (<), (>), (>=),
-    Tuple2, identity)
+    Tuple2, identity, min, max)
 
-// Insert all elements into a fresh array
-// Note that functions like copy cannot be eta converted, i.e.
+// Note that functions like `reverse` cannot be eta converted, i.e.
 // their parameters cannot be dropped, because then an empty array would only be
 // created at function definition, but not with every call.
-copy a = foldl (\z e -> unsafeInsert e z) [] a
-
 reverse a = foldr unsafeInsert [] a
+
+copy a = map identity a
 
 unique a = foldl (\z e -> if elem e z then z else unsafeInsert e z) [] a
 
@@ -30,9 +29,12 @@ prepend element a = foldl (\z e -> unsafeInsert e z) [element] a
 // Insert at the end
 insert element a = unsafeInsert element (copy a)
 
-map f a = foldl (\z e -> unsafeInsert (f e) z) [] a
+map f a = mapWithIndex (\_ e -> f e) a
 
-mapWithIndex f a = foldlWithIndex (\i z e -> unsafeInsert (f i e) z) [] a
+mapWithIndex f a = mapWithRangeAndIndex 0 (length a) f a
+
+mapWithRangeAndIndex i maxN f a =
+    foldlWithRangeAndIndex i maxN (\current z e -> unsafeInsert (f current e) z) [] a
 
 foldMap f a = foldl (\z e -> append z (f e)) [] a
 
@@ -47,8 +49,11 @@ foldl f z a = foldlWithIndex (\_ x y -> f x y) z a
 foldlWithIndex f z a = foldlWithRangeAndIndex 0 (length a) f z a
 
 foldlWithRangeAndIndex i maxN f z a =
-    if i == maxN then z else
-        foldlWithRangeAndIndex (i + 1) maxN f (f i z (unsafeIndex i a)) a
+    unsafeFoldlWithRangeAndIndex (max 0 i) (min maxN (length a)) f z a
+
+unsafeFoldlWithRangeAndIndex i maxN f z a =
+    if i >= maxN then z else
+        unsafeFoldlWithRangeAndIndex (i + 1) maxN f (f i z (unsafeIndex i a)) a
 
 foldl1 f a = unsafeFromOption (foldl (\o y -> case o of
         Some x -> Some (f x y)
@@ -67,14 +72,18 @@ product xs = foldl (*) 1 xs
 elem x xs = any ((==) x) xs
 
 
-filterWithIndex p a = foldlWithIndex (\i z e ->
-    if p i e then unsafeInsert e z else z) [] a
+filterWithIndex p a =
+    foldlWithIndex (\i z e -> if p i e then unsafeInsert e z else z) [] a
 
-filter p a = foldl (\z e -> if p e then unsafeInsert e z else z) [] a
+filter p a = filterWithIndex (\_ e -> p e) a
 
-drop n a = filterWithIndex (\i _ -> i >= n) a
+find p a = foldl (\z e -> if p e then Some e else z) None a
 
-take n a = filterWithIndex (\i _ -> i < n) a
+drop n a = slice n (length a) a
+
+take n a = slice 0 n a
+
+slice i n a = mapWithRangeAndIndex i n (\_ e -> e) a
 
 index i a =
     if i < length a && i >= 0
@@ -87,7 +96,8 @@ last arr = index (length arr - 1) arr
 
 nth n = unsafeIndex (n - 1)
 
-indexOf e a = foldlWithIndex (\i acc x -> if e == x then Some i else acc) None a
+indexOf x a =
+    foldlWithIndex (\i z e -> if x == e then Some i else z) None a
 
 deleteByIndex ix = filterWithIndex (\i _ -> i != ix)
 
